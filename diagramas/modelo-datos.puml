@@ -1,0 +1,121 @@
+@startuml 05-modelo-datos
+title Modelo de datos (v1) – diagrama de clases
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+
+enum UnidadMedida <<enumeration>> {
+  G
+  KG
+  ML
+  L
+  UNIDAD
+}
+
+enum FormatoFoto <<enumeration>> {
+  PNG
+  JPEG
+}
+
+enum AmbitoCategoria <<enumeration>> {
+  INGREDIENTE
+  FICHA
+}
+
+class Categoria {
+  id : Integer
+  nombre : String
+  ambito : AmbitoCategoria
+}
+
+class Ingrediente {
+  id : Integer
+  nombre : String {unique}
+  unidadMedida : UnidadMedida
+  precioPorUnidad : Decimal
+  actualizadoEn : DateTime
+}
+
+class FichaTecnica {
+  id : Integer
+  nombre : String
+  cantidadPorcion : Decimal
+  unidadPorcion : UnidadMedida
+  tiempoPreparacionMin : Decimal
+  fotoRuta : String  {Supabase Storage}
+  formatoFoto : FormatoFoto
+  preparacion : String  {max 1000}
+}
+
+class LineaIngrediente {
+  cantidad : Decimal
+  unidad : UnidadMedida
+}
+
+class PeriodoOperacional {
+  id : Integer
+  nombre : String
+  diasAbiertos : Integer
+  minutosProductivosDia : Decimal
+  vigente : Boolean
+  --
+  /totalPeriodo : Decimal
+  /costoPorDia : Decimal
+  /costoPorMinuto : Decimal
+}
+
+class ConceptoCosto {
+  id : Integer
+  concepto : String
+  monto : Decimal
+}
+
+class CalculadoraCosto <<servicio>> {
+  costoInsumos(ficha) : Decimal
+  costoOperativo(ficha, periodo) : Decimal
+  costoTotal(ficha, periodo) : CostoFicha
+}
+
+class CostoFicha <<valor>> {
+  costoInsumos : Decimal
+  costoOperativo : Decimal
+  costoTotal : Decimal
+}
+
+Categoria "1" <-- "0..*" Ingrediente : categoriza
+Categoria "1" <-- "0..*" FichaTecnica : categoriza
+FichaTecnica "1" *-- "1..*" LineaIngrediente : compone
+LineaIngrediente "0..*" --> "1" Ingrediente : usa
+PeriodoOperacional "1" *-- "0..*" ConceptoCosto : suma
+CalculadoraCosto ..> FichaTecnica : lee
+CalculadoraCosto ..> PeriodoOperacional : lee el vigente
+CalculadoraCosto ..> CostoFicha : produce
+
+note right of LineaIngrediente
+  costoLinea = cantidad
+    × factor(unidad) / factor(ingrediente.unidadMedida)
+    × ingrediente.precioPorUnidad
+  La unidad debe ser de la misma dimensión
+  (peso, volumen o unidad) que la del ingrediente.
+end note
+
+note bottom of PeriodoOperacional
+  totalPeriodo = Σ conceptos.monto
+  costoPorDia = totalPeriodo ÷ diasAbiertos
+  costoPorMinuto = costoPorDia ÷ minutosProductivosDia
+  Solo un período puede estar vigente.
+end note
+
+note bottom of CalculadoraCosto
+  costoInsumos = Σ costoLinea
+  costoOperativo = tiempoPreparacionMin × costoPorMinuto
+  costoTotal = costoInsumos + costoOperativo
+  (cantidades de la ficha = una porción)
+end note
+
+note top of Ingrediente
+  Todo importe y cantidad usa Decimal exacto,
+  nunca punto flotante. Los costos calculados
+  no se guardan: se derivan al consultar.
+end note
+@enduml

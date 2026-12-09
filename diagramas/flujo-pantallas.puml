@@ -1,0 +1,159 @@
+@startuml 01-navegacion
+title Navegación entre pantallas (menú lateral desplegable)
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+
+[*] --> PanelInicial : abre la aplicación
+
+state "Panel inicial\n(control)" as PanelInicial
+state "Ingredientes" as Ingredientes
+state "Fichas técnicas" as Fichas
+state "Costo operacional" as CostoOp
+
+note right of PanelInicial
+  Menú lateral izquierdo (desplegable)
+  disponible en todas las pantallas:
+  - Inicio
+  - Ingredientes
+  - Fichas técnicas
+  - Costo operacional
+end note
+
+PanelInicial --> Ingredientes : menú ▸ Ingredientes
+PanelInicial --> Fichas : menú ▸ Fichas técnicas
+PanelInicial --> CostoOp : menú ▸ Costo operacional
+Ingredientes --> PanelInicial : menú ▸ Inicio
+Ingredientes --> Fichas : menú ▸ Fichas técnicas
+Ingredientes --> CostoOp : menú ▸ Costo operacional
+Fichas --> PanelInicial : menú ▸ Inicio
+Fichas --> Ingredientes : menú ▸ Ingredientes\n(falta un ingrediente)
+Fichas --> CostoOp : menú ▸ Costo operacional
+CostoOp --> PanelInicial : menú ▸ Inicio
+CostoOp --> Ingredientes : menú ▸ Ingredientes
+CostoOp --> Fichas : menú ▸ Fichas técnicas
+PanelInicial --> [*] : cierra la aplicación
+@enduml
+
+@startuml 02-ingredientes
+title Pantalla "Ingredientes" – alta de ingrediente
+skinparam shadowing false
+
+start
+:Abrir menú ▸ Ingredientes;
+:Ver listado de ingredientes;
+repeat
+  :Pulsar "Nuevo ingrediente";
+  :Completar formulario:
+  - Nombre
+  - Categoría
+  - Medida (g, kg, ml, L, unidad)
+  - Precio (por unidad de medida);
+  if (¿Datos válidos?\nnombre único, precio > 0) then (sí)
+    :Guardar ingrediente;
+    :Actualizar listado;
+  else (no)
+    :Mostrar errores de validación;
+  endif
+repeat while (¿Agregar otro ingrediente?) is (sí) not (no)
+:Volver al menú lateral;
+stop
+@enduml
+
+@startuml 03-ficha-tecnica
+title Pantalla "Fichas técnicas" – alta de ficha y cálculo
+skinparam shadowing false
+
+start
+:Abrir menú ▸ Fichas técnicas;
+:Ver listado de fichas;
+:Pulsar "Nueva ficha técnica";
+:Completar datos generales:
+- Nombre
+- Categoría
+- Medida de la porción;
+
+partition "Ingredientes de la ficha" {
+  repeat
+    if (¿Existe el ingrediente\nen el catálogo?) then (sí)
+      :Seleccionar ingrediente;
+      :Indicar cantidad (en su medida);
+      :Agregar línea a la ficha;
+    else (no)
+      :Ir a menú ▸ Ingredientes\ny crearlo;
+      :Volver a la ficha;
+    endif
+  repeat while (¿Agregar otro ingrediente?) is (sí) not (no)
+}
+
+:Indicar tiempo de preparación;
+:Adjuntar foto (PNG o JPEG);
+:Escribir preparación (máx. 1000 caracteres);
+
+partition "Cálculo automático" {
+  :Costo de insumos = Σ (cantidad × precio unitario);
+  :Costo de mano de obra y operativo =\ntiempo de preparación × costo por minuto de cocina;
+  note right
+    El costo por minuto viene de la vista
+    "Costo operacional" (incluye nómina,
+    así que no se suma mano de obra aparte).
+  end note
+  :Costo total de la ficha / por porción;
+}
+
+if (¿Ficha válida?\nnombre, ≥1 ingrediente,\nformato de foto, texto ≤ 1000) then (sí)
+  :Guardar ficha técnica;
+  :Actualizar listado;
+else (no)
+  :Mostrar errores de validación;
+endif
+stop
+@enduml
+
+@startuml 04-costo-operacional
+title Pantalla "Costo operacional" – costo por día abierto
+skinparam shadowing false
+
+start
+:Abrir menú ▸ Costo operacional;
+:Ver listado de costos y total del período;
+:Indicar días abiertos al público\ndel período (ej. 26 de 30);
+:Indicar minutos productivos de cocina por día\n(ej. 2 cocineros × 8 h × 60 × 80 % eficiencia);
+
+partition "Costos del período" {
+  repeat
+    :Pulsar "Agregar costo";
+    :Completar:
+    - Concepto (alquiler, electricidad,\n  gas, nómina, otros)
+    - Monto del período;
+    if (¿Datos válidos?\nconcepto no vacío, monto >= 0) then (sí)
+      :Guardar costo;
+    else (no)
+      :Mostrar errores de validación;
+    endif
+  repeat while (¿Agregar otro costo?) is (sí) not (no)
+  note right
+    También se puede editar
+    o eliminar un costo existente.
+  end note
+}
+
+partition "Cálculo automático" {
+  :Total del período = Σ montos;
+  if (¿Días abiertos > 0?) then (sí)
+    :Costo operacional por día abierto =\nTotal del período ÷ días abiertos;
+  else (no)
+    :Mostrar aviso: ingresar días abiertos;
+  endif
+  if (¿Minutos productivos de cocina\npor día > 0?) then (sí)
+    :Costo por minuto de cocina =\nCosto por día abierto ÷ minutos productivos por día;
+  else (no)
+    :Mostrar aviso: ingresar minutos productivos;
+  endif
+}
+
+:Guardar y dejar disponible\npara el cálculo de las fichas técnicas;
+stop
+@enduml

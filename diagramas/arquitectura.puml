@@ -1,0 +1,45 @@
+@startuml 06-arquitectura
+title Arquitectura v1 – app de escritorio de un solo usuario
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+node "PC del usuario (Windows)" {
+  component "Ventana de escritorio\n(pywebview)" as ventana
+
+  package "Aplicación Python (empaquetada con PyInstaller)" {
+    component "Reflex\nPantallas y estado" as reflex
+    component "Cálculo de costos\n(Python puro, sin framework)" as calculo
+    component "Capa de datos Django\nmodelos, migraciones, validaciones" as django
+  }
+
+  artifact "Credenciales\n(Administrador de credenciales de Windows\no archivo .env fuera del instalador)" as cred
+}
+
+cloud "Supabase" {
+  database "PostgreSQL\n(RLS activado)" as pg
+  storage "Storage\nbucket privado de fotos" as storage
+}
+
+ventana --> reflex : HTTP / WebSocket\nlocalhost
+reflex --> calculo : usa
+reflex --> django : consulta y guarda\n(ORM asíncrono)
+calculo ..> django : lee ingredientes,\nfichas y período vigente
+django --> pg : pooler :6543\n(consultas)
+django ..> pg : conexión directa :5432\n(solo migraciones)
+reflex --> storage : HTTPS\nsube y descarga fotos
+django ..> cred : lee al iniciar
+reflex ..> cred : lee al iniciar
+
+note bottom of cred
+  Nunca se incluyen en el instalador ni en el repositorio.
+  Usar un rol de base de datos propio de la app.
+end note
+
+note right of pg
+  Ajustes de Django con el pooler:
+  - DISABLE_SERVER_SIDE_CURSORS = True
+  - sin sentencias preparadas
+  Con RLS activado y sin políticas públicas,
+  la API pública de Supabase no expone los datos.
+end note
+@enduml
